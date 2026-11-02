@@ -86,6 +86,8 @@ from utils import BUCKETS, runtime_name
 IMAGE = "quay.io/rh-ee-sampark/devcontainers:py3.11-cuda13.0"
 DEV_PVC_VOLUME = "pytorch-eco-data"  # the runtime's dev-home volume (mounted at /home/devuser);
                                      # re-declare it in podTemplateOverrides to swap the PVC
+PYTORCH_REPO = "https://github.com/pytorch/pytorch.git"
+PYTORCH_TRACK = "main"
 TH_REPO = "https://github.com/skpark-rh/TestHarness.git"
 TH_TRACK = "stable"
 TH_UPDATE_CMD = "pip install -U --force-reinstall -r distributed-tests/requirements.txt"
@@ -425,8 +427,8 @@ def main():
     ap.add_argument("--job-name", help="TrainJob name (default symmem-<bucket>)")
     ap.add_argument("--min-nodes", type=int, default=2, help="buses mutually free on >= N nodes")
     ap.add_argument("--buckets-order", default=None, help="comma bus-ID priority order for the picker")
-    ap.add_argument("--pytorch-repo", type=str, help="PyTorch github url to clone from. Most likely your personal fork.")
-    ap.add_argument("--pytorch-ref", type=str, help="PyTorch branch to checkout of to run tests.")
+    ap.add_argument("--pytorch-repo", type=str, default=PYTORCH_REPO, help="PyTorch github url to clone from. Most likely your personal fork.")
+    ap.add_argument("--pytorch-ref", type=str, default=PYTORCH_TRACK, help="PyTorch branch to checkout of to run tests.")
     ap.add_argument("--dry-run", action="store_true", help="show matrix/pick/manifest, change nothing")
     ap.add_argument("--yes", "-y", action="store_true", help="don't prompt to confirm before launch")
     # --- persistent lab (see lab.py) ---
