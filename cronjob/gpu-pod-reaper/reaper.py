@@ -114,19 +114,33 @@ def _patch(url, body):
         resp.read()
 
 
+# Accepted duration units -> hours. Human-friendly aliases (hr/hrs/hour/hours, min/minutes, day/days,
+# sec/seconds) are all honored so an admin's `48hr` or `48 hours` is NOT silently misread as the
+# default. A bare number (no unit) = seconds. Keep this set in sync with the VAP's format regex in
+# gpu-pod-ttl-lock.yml, which rejects anything outside it at annotation time.
+_UNIT_HOURS = {
+    "": 1 / 3600,
+    "s": 1 / 3600, "sec": 1 / 3600, "secs": 1 / 3600, "second": 1 / 3600, "seconds": 1 / 3600,
+    "m": 1 / 60, "min": 1 / 60, "mins": 1 / 60, "minute": 1 / 60, "minutes": 1 / 60,
+    "h": 1, "hr": 1, "hrs": 1, "hour": 1, "hours": 1,
+    "d": 24, "day": 24, "days": 24,
+}
+
+
 def parse_ttl_hours(val):
-    """Return TTL in hours, or None for 'never'/exempt. Accepts 48h/90m/3d/3600/etc."""
+    """Return TTL in hours, or None for 'never'/exempt. Accepts 48h / 48hr / 48 hours / 90m / 3d /
+    3600 (bare = seconds). Unparseable -> default (with a warning); the VAP blocks bad values at
+    annotation time, so this fallback should rarely fire."""
     if val is None:
         return DEFAULT_TTL_HOURS
     v = val.strip().lower()
     if v in ("never", "disable", "disabled", "off", "none", ""):
         return None
-    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([smhd]?)", v)
-    if not m:
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([a-z]*)", v)
+    if not m or m.group(2) not in _UNIT_HOURS:
         print(f"  WARN unparseable ttl {val!r}; using default", flush=True)
         return DEFAULT_TTL_HOURS
-    n, unit = float(m.group(1)), m.group(2)
-    return {"s": n / 3600, "m": n / 60, "h": n, "d": n * 24, "": n / 3600}[unit]
+    return float(m.group(1)) * _UNIT_HOURS[m.group(2)]
 
 
 def age_hours(obj):

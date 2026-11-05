@@ -52,10 +52,20 @@ spec:
         request.operation == 'UPDATE' && oldObject != null && has(oldObject.metadata.annotations)
           && 'gpu-reaper.rhperfscale.org/ttl' in oldObject.metadata.annotations
           ? oldObject.metadata.annotations['gpu-reaper.rhperfscale.org/ttl'] : ''
+    # Value must be well-formed so a typo (e.g. "48hr" vs "48h") is rejected here instead of
+    # silently falling back to the 24h default at reap time. Keep in sync with reaper.py _UNIT_HOURS.
+    - name: ttlFmtOk
+      expression: >-
+        variables.newTtl == '' ||
+        variables.newTtl.matches('(?i)^\\s*(never|disable|disabled|off|none|[0-9]+([.][0-9]+)?\\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)?)\\s*$')
   validations:
     - expression: "variables.isAdmin || variables.isController || variables.newTtl == variables.oldTtl"
       messageExpression: >-
         "'gpu-reaper.rhperfscale.org/ttl' (GPU pod longevity) can only be set or changed by cluster admins; got '" +
+        variables.newTtl + "'"
+    - expression: "variables.newTtl == variables.oldTtl || variables.ttlFmtOk"
+      messageExpression: >-
+        "'gpu-reaper.rhperfscale.org/ttl' must be 'never' or a duration like 48h, 90m, 2d (also hr/hrs/hours, min, day); got '" +
         variables.newTtl + "'"
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -114,6 +124,16 @@ spec:
         request.operation == 'UPDATE' && oldObject != null && has(oldObject.metadata.annotations)
           && 'gpu-reaper.rhperfscale.org/ttl' in oldObject.metadata.annotations
           ? oldObject.metadata.annotations['gpu-reaper.rhperfscale.org/ttl'] : ''
+    # Reject malformed values (e.g. "48hr" typo'd for "48h") at annotation time instead of letting
+    # the reaper silently fall back to its 24h default. Keep in sync with reaper.py _UNIT_HOURS.
+    - name: tmplFmtOk
+      expression: >-
+        variables.newTtlTmpl == '' ||
+        variables.newTtlTmpl.matches('(?i)^\\s*(never|disable|disabled|off|none|[0-9]+([.][0-9]+)?\\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)?)\\s*$')
+    - name: metaFmtOk
+      expression: >-
+        variables.newTtlMeta == '' ||
+        variables.newTtlMeta.matches('(?i)^\\s*(never|disable|disabled|off|none|[0-9]+([.][0-9]+)?\\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)?)\\s*$')
   validations:
     - expression: >-
         variables.isAdmin || variables.isController ||
@@ -121,6 +141,14 @@ spec:
       messageExpression: >-
         "'gpu-reaper.rhperfscale.org/ttl' (GPU pod longevity) can only be set or changed by cluster admins; got '" +
         variables.newTtlTmpl + "'/'" + variables.newTtlMeta + "'"
+    - expression: "variables.newTtlTmpl == variables.oldTtlTmpl || variables.tmplFmtOk"
+      messageExpression: >-
+        "'gpu-reaper.rhperfscale.org/ttl' (pod template) must be 'never' or a duration like 48h, 90m, 2d; got '" +
+        variables.newTtlTmpl + "'"
+    - expression: "variables.newTtlMeta == variables.oldTtlMeta || variables.metaFmtOk"
+      messageExpression: >-
+        "'gpu-reaper.rhperfscale.org/ttl' must be 'never' or a duration like 48h, 90m, 2d (also hr/hrs/hours, min, day); got '" +
+        variables.newTtlMeta + "'"
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
